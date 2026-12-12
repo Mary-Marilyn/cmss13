@@ -8,7 +8,10 @@ import { lobbyDepartments } from './common/lobbyDepartments';
 
 type ReadiedUpRole = {
   title: string;
+  total: number;
   high: number;
+  medium: number;
+  low: number;
 };
 
 type Data = {
@@ -16,12 +19,24 @@ type Data = {
   departments: Record<string, ReadiedUpRole[]> | null;
 };
 
+const allColumns = [
+  { field: 'total', label: 'Total' },
+  { field: 'high', label: 'High' },
+  { field: 'medium', label: 'Medium' },
+  { field: 'low', label: 'Low' },
+] as const;
+const highOnlyColumns = [{ field: 'high', label: 'High priority' }] as const;
+
 const cellPadding = { px: 1.5, py: 1 };
+const countCellLayout = { ...cellPadding, textAlign: 'right' };
 
 export const ReadiedUpRoles = () => {
   const { data } = useBackend<Data>();
   const { readyPlayers = 0, departments } = data;
+  const [highOnly, setHighOnly] = useState(true);
   const [hideEmptyRoles, setHideEmptyRoles] = useState(true);
+  const columns = highOnly ? highOnlyColumns : allColumns;
+  const countField = highOnly ? 'high' : 'total';
 
   const visibleDepartments = lobbyDepartments
     .map(([department, name]) => ({
@@ -29,16 +44,16 @@ export const ReadiedUpRoles = () => {
       name,
       roles: sortBy(
         (departments?.[department] ?? []).filter(
-          ({ high }) => !hideEmptyRoles || high > 0,
+          (role) => !hideEmptyRoles || role[countField] > 0,
         ),
-        ({ high }) => -high,
+        (role) => -role[countField],
         ({ title }) => title.toLowerCase(),
       ),
     }))
     .filter(({ roles }) => roles.length > 0);
 
   return (
-    <Window width={460} height={560}>
+    <Window width={600} height={560}>
       <Window.Content>
         <Section
           fill
@@ -46,11 +61,18 @@ export const ReadiedUpRoles = () => {
           scrollable
           title={`${readyPlayers} ${readyPlayers === 1 ? 'player' : 'players'} ready`}
           buttons={
-            <Button.Checkbox
-              checked={hideEmptyRoles}
-              content="Hide empty roles"
-              onClick={() => setHideEmptyRoles(!hideEmptyRoles)}
-            />
+            <>
+              <Button.Checkbox
+                checked={highOnly}
+                content="High only"
+                onClick={() => setHighOnly(!highOnly)}
+              />
+              <Button.Checkbox
+                checked={hideEmptyRoles}
+                content="Hide empty roles"
+                onClick={() => setHideEmptyRoles(!hideEmptyRoles)}
+              />
+            </>
           }
         >
           <Table>
@@ -58,9 +80,11 @@ export const ReadiedUpRoles = () => {
               <Box as="th" {...cellPadding} textAlign="left">
                 Role
               </Box>
-              <Box as="th" {...cellPadding} textAlign="right" nowrap>
-                High priority
-              </Box>
+              {columns.map(({ field, label }) => (
+                <Box key={field} as="th" {...countCellLayout} width={5} nowrap>
+                  {label}
+                </Box>
+              ))}
             </Table.Row>
             {visibleDepartments.map(({ department, name, roles }) => (
               <Fragment key={department}>
@@ -70,7 +94,7 @@ export const ReadiedUpRoles = () => {
                 >
                   <Table.Cell
                     backgroundColor="rgba(0, 0, 0, 0.3)"
-                    colSpan={2}
+                    colSpan={1 + columns.length}
                     fontWeight="600"
                     {...cellPadding}
                   >
@@ -83,9 +107,11 @@ export const ReadiedUpRoles = () => {
                     className={index % 2 === 0 ? 'row-even' : 'row-odd'}
                   >
                     <Table.Cell {...cellPadding}>{role.title}</Table.Cell>
-                    <Table.Cell {...cellPadding} textAlign="right">
-                      {role.high}
-                    </Table.Cell>
+                    {columns.map(({ field }) => (
+                      <Table.Cell key={field} {...countCellLayout}>
+                        {role[field]}
+                      </Table.Cell>
+                    ))}
                   </Table.Row>
                 ))}
               </Fragment>
